@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Memories - Film Roll</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts for the modern look and handwritten captions -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        /* Base Theme Colors */
+        :root {
+            --bg-color: #e5e5e0; /* Light gray/beige table background */
+            --film-color: #111111; /* Dark film strip */
+            --sprocket-color: #e5e5e0; /* Matches background to look like holes */
+        }
+
+        body {
+            background-color: var(--bg-color);
+            margin: 0;
+            overflow: hidden; /* Prevent vertical scrolling */
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* * FILM STRIP CONTAINER
+         * Allows smooth horizontal scrolling on mobile and desktop 
+         */
+        #scroll-container {
+            display: flex;
+            align-items: center;
+            height: 100dvh; /* Uses dynamic viewport height for mobile browsers */
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-behavior: smooth;
+            /* Hide scrollbar for a cleaner look */
+            -ms-overflow-style: none;  
+            scrollbar-width: none;  
+        }
+        #scroll-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* * THE FILM STRIP ITSELF
+         * Black background with repeating sprocket holes 
+         */
+        .film-strip {
+            display: flex;
+            align-items: center;
+            background-color: var(--film-color);
+            padding: 50px 40px; /* Space for the sprocket holes */
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            min-width: 100vw;
+            box-sizing: border-box;
+        }
+
+        /* Creating the top and bottom holes (sprockets) of the camera film */
+        .film-strip::before, .film-strip::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 16px;
+            /* Creates the repeating rectangle holes */
+            background: repeating-linear-gradient(
+                90deg, 
+                var(--sprocket-color) 0px, 
+                var(--sprocket-color) 12px, 
+                transparent 12px, 
+                transparent 32px
+            );
+            opacity: 0.9;
+        }
+        .film-strip::before { top: 12px; }
+        .film-strip::after { bottom: 12px; }
+
+        /* * INDIVIDUAL PHOTO FRAMES 
+         */
+        .frame {
+            flex-shrink: 0;
+            width: 85vw; /* Almost full width on mobile */
+            max-width: 400px; /* Caps out on desktop */
+            margin: 0 20px;
+            background: #222;
+            padding: 12px 12px 20px 12px;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .frame:hover {
+            transform: scale(1.02) rotate(1deg);
+        }
+
+        /* The actual image inside the frame */
+        .frame img {
+            width: 100%;
+            aspect-ratio: 4/5; /* Gives a classic portrait photo look */
+            object-fit: cover;
+            border-radius: 2px;
+            /* Vintage disposable camera filter effect */
+            filter: contrast(1.1) saturate(1.2) sepia(0.15);
+        }
+
+        /* Handwritten Captions */
+        .caption {
+            font-family: 'Caveat', cursive;
+            color: #f0f0f0;
+            font-size: 1.5rem;
+            text-align: center;
+            margin-top: 15px;
+            line-height: 1.2;
+        }
+
+        .date-stamp {
+            color: #ffaa00; /* Classic digital camera date color */
+            font-size: 0.8rem;
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            opacity: 0.8;
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.8);
+        }
+
+        /* * VINTAGE FILM GRAIN OVERLAY 
+         * Adds a subtle animated noise texture over the whole screen
+         */
+        .grain-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Lightbox for viewing images full screen */
+        #lightbox {
+            backdrop-filter: blur(10px);
+            transition: opacity 0.3s ease;
+        }
+        #lightbox.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        /* Loading Screen */
+        #loader {
+            transition: opacity 0.8s ease;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Film Grain Effect -->
+    <div class="grain-overlay"></div>
+
+    <!-- Intro Loading Screen -->
+    <div id="loader" class="fixed inset-0 bg-[#111] z-[100] flex flex-col items-center justify-center text-white">
+        <h1 class="font-['Caveat'] text-5xl md:text-7xl mb-4 text-center">Our Memories</h1>
+        <p class="text-gray-400 text-sm md:text-base animate-pulse tracking-widest uppercase">Pull the film roll to start...</p>
+        <div class="mt-8 flex gap-2">
+            <div class="w-3 h-3 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0s;"></div>
+            <div class="w-3 h-3 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.2s;"></div>
+            <div class="w-3 h-3 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.4s;"></div>
+        </div>
+    </div>
+
+    <!-- Main Scrolling Container -->
+    <div id="scroll-container">
+        <div class="film-strip" id="film-strip-content">
+            
+            <!-- Intro Frame -->
+            <div class="flex flex-col justify-center items-center text-white px-10 md:px-20 min-w-[300px] flex-shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-4 text-gray-500"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <h2 class="text-2xl font-bold tracking-widest uppercase text-center">Kodak<br><span class="text-sm font-normal text-gray-400">Gold 400</span></h2>
+                <div class="mt-8 flex items-center gap-2 text-gray-400 text-sm">
+                    <span class="hidden md:inline">Scroll right</span>
+                    <span class="md:hidden">Swipe left</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </div>
+            </div>
+
+            <!-- Photos will be dynamically injected here by JavaScript -->
+
+            <!-- End of Roll Frame -->
+            <div class="flex flex-col justify-center items-center text-white px-10 md:px-20 min-w-[300px] flex-shrink-0 opacity-50">
+                <div class="w-16 h-16 border-2 border-dashed border-gray-600 rounded-full flex items-center justify-center mb-4">
+                    <span class="font-bold">END</span>
+                </div>
+                <p class="font-['Caveat'] text-2xl text-center">More memories<br>loading soon...</p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Fullscreen Lightbox (Hidden by default) -->
+    <div id="lightbox" class="fixed inset-0 bg-black/90 z-[80] flex flex-col items-center justify-center hidden opacity-0" onclick="closeLightbox()">
+        <button class="absolute top-6 right-6 text-white hover:text-gray-300 transition-colors z-[90]">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+        <img id="lightbox-img" src="" alt="Fullscreen memory" class="max-h-[80vh] max-w-[90vw] object-contain shadow-2xl rounded-sm">
+        <p id="lightbox-caption" class="font-['Caveat'] text-white text-3xl mt-6 text-center px-4"></p>
+    </div>
+
+    <script>
+        /* ======================================================================
+         * 📸 HOW TO ADD YOUR OWN PHOTOS:
+         * * 1. Upload your photos to a site like Imgur, Google Photos (get direct link), 
+         * or place them in the same folder as this file and use relative paths 
+         * (e.g., "my-photo-1.jpg").
+         * 2. Copy one of the blocks below between the { and }, 
+         * 3. Paste it inside the list, and change the url, date, and caption!
+         * ====================================================================== */
+        
+        const myMemories = [
+            {
+                url: "https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?w=800&q=80",
+                date: "14 '06 2021",
+                caption: "The day we first hung out outside of class! ✨"
+            },
+            {
+                url: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=800&q=80",
+                date: "22 '09 2022",
+                caption: "That impromptu road trip. We got so lost! 🗺️🚗"
+            },
+            {
+                url: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=800&q=80",
+                date: "31 '12 2022",
+                caption: "New Years Eve. We ate an entire pizza each. 🍕"
+            },
+            {
+                url: "https://images.unsplash.com/photo-1543807535-eceef0bc6599?w=800&q=80",
+                date: "05 '04 2023",
+                caption: "Coffee shop studying (we didn't study at all) ☕"
+            },
+            {
+                url: "https://images.unsplash.com/photo-1516962215378-7fa2e137ae93?w=800&q=80",
+                date: "18 '08 2023",
+                caption: "Concert night! Best core memory ever. 🎸🎤"
+            },
+            // 👈 TO ADD MORE: Just paste another block right here!
+        ];
+
+        /* ======================================================================
+         * APPLICATION LOGIC (You don't need to edit below this line)
+         * ====================================================================== */
+
+        // 1. Render the photos into the HTML
+        const filmStripContent = document.getElementById('film-strip-content');
+        const endFrame = filmStripContent.lastElementChild; // Save the "End of roll" frame
+        
+        // Remove the end frame temporarily so we can insert photos before it
+        filmStripContent.removeChild(endFrame);
+
+        // Loop through the memories and create HTML elements for each
+        myMemories.forEach((memory) => {
+            const frameHTML = `
+                <div class="frame" onclick="openLightbox('${memory.url}', '${memory.caption.replace(/'/g, "\\'")}')">
+                    <img src="${memory.url}" alt="${memory.caption}" loading="lazy">
+                    <div class="date-stamp">${memory.date}</div>
+                    <p class="caption">${memory.caption}</p>
+                </div>
+            `;
+            filmStripContent.insertAdjacentHTML('beforeend', frameHTML);
+        });
+
+        // Put the "End of roll" frame back at the very end
+        filmStripContent.appendChild(endFrame);
+
+        // 2. Remove Loading Screen after a short delay for effect
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                }, 800);
+            }, 1500); // 1.5 second fake loading for the "vibe"
+        });
+
+        // 3. Translate Vertical Mouse Wheel Scrolling into Horizontal Scrolling
+        // This makes it easy for desktop users to scroll the film strip
+        const scrollContainer = document.getElementById('scroll-container');
+        scrollContainer.addEventListener('wheel', (evt) => {
+            // Only translate if the user is scrolling vertically
+            if (evt.deltaY !== 0) {
+                evt.preventDefault();
+                scrollContainer.scrollLeft += evt.deltaY;
+            }
+        }, { passive: false });
+
+        // 4. Lightbox functionality (Clicking an image makes it full screen)
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const lightboxCaption = document.getElementById('lightbox-caption');
+
+        function openLightbox(imgSrc, captionText) {
+            lightboxImg.src = imgSrc;
+            lightboxCaption.textContent = captionText;
+            lightbox.classList.remove('hidden');
+            // Small delay to allow display block to apply before changing opacity for smooth transition
+            setTimeout(() => {
+                lightbox.style.opacity = '1';
+            }, 10);
+        }
+
+        function closeLightbox() {
+            lightbox.style.opacity = '0';
+            setTimeout(() => {
+                lightbox.classList.add('hidden');
+                lightboxImg.src = ''; // Clear source so it doesn't flash old image next time
+            }, 300); // Matches the CSS transition time
+        }
+
+        // Close lightbox on Escape key press
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
+                closeLightbox();
+            }
+        });
+    </script>
+</body>
+      </html>
